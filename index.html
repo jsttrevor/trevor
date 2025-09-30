@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Trevor's Pet — Quiz Arcade</title>
+
+<!-- Pixel font -->
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+
+<style>
+  :root {
+    --bg: #000;
+    --fg: #fff;
+    --muted: #bbb;
+  }
+  html, body {
+    margin: 0;
+    height: 100%;
+    background: var(--bg);
+    color: var(--fg);
+    font-family: 'Press Start 2P', monospace;
+    overflow: hidden;
+  }
+  .game {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+  }
+  header {
+    display: flex;
+    justify-content: space-between;
+    padding: 10px;
+    font-size: 12px;
+  }
+  #hearts {
+    display: flex;
+    gap: 6px;
+  }
+  .heart {
+    width: 14px; height: 14px;
+    border: 2px solid #fff;
+    background: #000;
+  }
+  .heart.full {
+    background: #fff;
+  }
+  main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 10px;
+    position: relative;
+  }
+  #question {
+    font-size: 14px;
+    margin-bottom: 20px;
+    text-align: center;
+  }
+  #answerInput {
+    padding: 8px;
+    font-size: 12px;
+    width: 80%;
+    margin-bottom: 10px;
+    text-align: center;
+    background: #000;
+    border: 2px solid #fff;
+    color: #fff;
+  }
+  .choices {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-bottom: 20px;
+    width: 80%;
+  }
+  .choiceBtn, .btn {
+    background: #000;
+    border: 2px solid #fff;
+    color: #fff;
+    padding: 10px;
+    cursor: pointer;
+    font-family: 'Press Start 2P', monospace;
+    font-size: 11px;
+    text-align: center;
+  }
+  .mascot {
+    position: absolute;
+    bottom: 20px; left: 20px;
+    width: 80px; height: 100px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    animation: wander 8s infinite linear;
+  }
+  .mascot .face {
+    width: 40px; height: 40px;
+    background: #fff; color: #000;
+    display: flex; align-items: center; justify-content: center;
+    border-radius: 6px;
+  }
+  .mascot .body {
+    width: 50px; height: 40px;
+    background: #fff; color: #000;
+    display: flex; align-items: center; justify-content: center;
+    border-radius: 6px;
+  }
+  .bubble {
+    position: absolute;
+    top: -40px; left: 60px;
+    background: #fff; color: #000;
+    padding: 6px 8px;
+    border-radius: 6px;
+    font-size: 10px;
+    display: none;
+  }
+  @keyframes wander {
+    0% { transform: translate(0,0); }
+    25% { transform: translate(20px,-10px); }
+    50% { transform: translate(0,-15px); }
+    75% { transform: translate(-20px,-5px); }
+    100% { transform: translate(0,0); }
+  }
+  #overlay, #gameOver {
+    position: absolute;
+    inset: 0;
+    background: rgba(0,0,0,0.85);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 20px;
+    z-index: 10;
+  }
+  #gameOver { display: none; }
+</style>
+</head>
+<body>
+<div class="game">
+  <header>
+    <div>High Score: <span id="highScore">0</span></div>
+    <div id="hearts"></div>
+  </header>
+  <main>
+    <div id="question"></div>
+    <input id="answerInput" placeholder="Type answer here..." />
+    <div class="choices"></div>
+    <button class="btn" onclick="submitTyped()">Submit</button>
+
+    <div class="mascot">
+      <div class="face">^_^</div>
+      <div class="body">人</div>
+      <div class="bubble" id="bubble">Hello!</div>
+    </div>
+
+    <div id="overlay">
+      <button class="btn" onclick="startGame()">Tap to Start</button>
+      <button class="btn" onclick="toggleMute()">🔊 Toggle Sound</button>
+    </div>
+    <div id="gameOver">
+      <div id="finalScore"></div>
+      <button class="btn" onclick="startGame()">Play Again</button>
+    </div>
+  </main>
+</div>
+
+<script>
+const questions = [
+  {q:"What planet do we live on?", a:"Earth", c:["Mars","Venus","Earth","Mercury"]},
+  {q:"What is 12 × 8?", a:"96", c:["98","92","96","108"]},
+  {q:"Who wrote Romeo and Juliet?", a:"William Shakespeare", c:["Mark Twain","William Shakespeare","Homer","Charles Dickens"]},
+  {q:"What is H₂O more commonly known as?", a:"Water", c:["Oxygen","Water","Salt","Carbon"]},
+  {q:"What is the largest mammal in the world?", a:"Blue whale", c:["Elephant","Shark","Blue whale","Giraffe"]},
+  {q:"What year did World War II end?", a:"1945", c:["1940","1945","1939","1950"]},
+  {q:"What is the square root of 144?", a:"12", c:["11","12","13","14"]},
+  {q:"Who painted the Mona Lisa?", a:"Leonardo da Vinci", c:["Picasso","Van Gogh","Leonardo da Vinci","Michelangelo"]},
+  {q:"Which element has the chemical symbol Na?", a:"Sodium", c:["Neon","Sodium","Nickel","Nitrogen"]},
+  {q:"What is the capital city of Canada?", a:"Ottawa", c:["Toronto","Ottawa","Vancouver","Montreal"]},
+  {q:"What is the longest river in the world?", a:"Nile", c:["Amazon","Yangtze","Mississippi","Nile"]},
+  {q:"Newton’s Third Law: ?", a:"For every action, there is an equal and opposite reaction", c:["Energy is conserved","What goes up must come down","Opposite charges attract","For every action, there is an equal and opposite reaction"]},
+  {q:"What is the powerhouse of the cell?", a:"Mitochondria", c:["Nucleus","Mitochondria","Ribosome","Chloroplast"]},
+  {q:"Who wrote One Hundred Years of Solitude?", a:"Gabriel García Márquez", c:["Gabriel García Márquez","Ernest Hemingway","George Orwell","F. Scott Fitzgerald"]},
+  {q:"What is the smallest prime number greater than 100?", a:"101", c:["101","103","107","109"]}
+];
+
+let current=0, score=0, lives=3, high=0, timer, muted=false;
+const qEl=document.getElementById("question");
+const aEl=document.getElementById("answerInput");
+const cEl=document.querySelector(".choices");
+const hEl=document.getElementById("hearts");
+const overlay=document.getElementById("overlay");
+const gameOver=document.getElementById("gameOver");
+const finalScore=document.getElementById("finalScore");
+const highEl=document.getElementById("highScore");
+const bubble=document.getElementById("bubble");
+
+function startGame(){
+  overlay.style.display="none";
+  gameOver.style.display="none";
+  current=0; score=0; lives=3;
+  updateHearts();
+  nextQ();
+}
+function updateHearts(){
+  hEl.innerHTML="";
+  for(let i=0;i<3;i++){
+    let div=document.createElement("div");
+    div.className="heart"+(i<lives?" full":"");
+    hEl.appendChild(div);
+  }
+}
+function nextQ(){
+  if(lives<=0){endGame();return;}
+  if(current>=questions.length){endGame(true);return;}
+  let q=questions[current];
+  qEl.textContent=q.q;
+  aEl.value="";
+  cEl.innerHTML="";
+  shuffle([...q.c]).forEach(ans=>{
+    let btn=document.createElement("button");
+    btn.className="choiceBtn";
+    btn.textContent=ans;
+    btn.onclick=()=>check(ans);
+    cEl.appendChild(btn);
+  });
+  clearTimeout(timer);
+  timer=setTimeout(()=>{loseLife("Skipped!");},10000);
+}
+function submitTyped(){
+  check(aEl.value.trim());
+}
+function check(ans){
+  clearTimeout(timer);
+  let q=questions[current];
+  if(ans.toLowerCase()===q.a.toLowerCase()){
+    score++;
+    showBubble("Nice!");
+  }else{
+    loseLife("Wrong!");
+    return;
+  }
+  current++;
+  nextQ();
+}
+function loseLife(msg){
+  lives--;
+  updateHearts();
+  showBubble(msg);
+  current++;
+  nextQ();
+}
+function endGame(perfect){
+  clearTimeout(timer);
+  gameOver.style.display="flex";
+  let message = `Final Score: ${score}`;
+  if(score>high){high=score; highEl.textContent=high;}
+  if(perfect){message += "\nTREVOR LOVES YOU SO MUCH HE’LL PROBABLY MARRY YOU IF HE CAN";}
+  finalScore.textContent=message;
+}
+function shuffle(arr){for(let i=arr.length-1;i>0;i--){let j=Math.floor(Math.random()* (i+1));[arr[i],arr[j]]=[arr[j],arr[i]];}return arr;}
+function showBubble(text){
+  bubble.textContent=text;
+  bubble.style.display="block";
+  setTimeout(()=>{bubble.style.display="none";},1200);
+}
+function toggleMute(){muted=!muted;}
+</script>
+</body>
+</html>
